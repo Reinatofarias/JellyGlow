@@ -1,5 +1,7 @@
 const PIXEL_ID = "1055869617545984";
 const ALLOWED = ["PageView", "ViewContent", "InitiateCheckout"];
+const ALLOWED_HOSTS = ["jellyglow.origoprod.com", "localhost"];
+const BOT_UA = /bot|crawl|spider|slurp|headless|phantom|puppeteer|playwright|selenium|lighthouse|pagespeed|facebookexternalhit|meta-externalagent|preview|scan|monitor|curl|wget|python|httpclient|java\//i;
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
@@ -11,7 +13,23 @@ module.exports = async (req, res) => {
   if (!ALLOWED.includes(b.event_name) || !b.event_id) return res.status(400).json({ error: "bad event" });
 
   const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || undefined;
-  const user_data = { client_ip_address: ip, client_user_agent: req.headers["user-agent"] };
+  const ua = String(req.headers["user-agent"] || "");
+  const country = req.headers["x-vercel-ip-country"] || "?";
+
+  // Segurança: só aceita eventos vindos da própria página
+  const origin = String(req.headers.origin || req.headers.referer || "");
+  let host = "";
+  try { host = new URL(origin).hostname; } catch (e) {}
+  if (!ALLOWED_HOSTS.includes(host)) {
+    console.log(`[capi] recusado origem=${host || "vazia"} evento=${b.event_name} pais=${country}`);
+    return res.status(403).json({ error: "origin" });
+  }
+  // Veracidade: robôs não viram evento na Meta
+  if (!ua || BOT_UA.test(ua)) {
+    console.log(`[capi] robô ignorado evento=${b.event_name} pais=${country} ua=${ua.slice(0, 120)}`);
+    return res.status(200).json({ ok: true, skipped: "bot" });
+  }
+  const user_data = { client_ip_address: ip, client_user_agent: ua };
   if (b.fbp) user_data.fbp = String(b.fbp).slice(0, 200);
   if (b.fbc) user_data.fbc = String(b.fbc).slice(0, 500);
 

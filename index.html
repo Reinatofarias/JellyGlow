@@ -242,6 +242,13 @@
 (function(){
 var PIXEL="1055869617545984",KEY="cc_consent",loaded=false,vc=false;
 var VALUES={"4whlLEP9ockE":158,"BEI57NSzDQwx":207,"dI6u3eKXS0Ui":294};
+// Filtro de robô: headless/automação/crawlers não disparam pixel nem CAPI
+var BOT=(function(){try{var n=navigator,ua=n.userAgent||"";
+if(n.webdriver)return true;
+if(/bot|crawl|spider|slurp|headless|phantom|puppeteer|playwright|selenium|lighthouse|pagespeed|facebookexternalhit|meta-externalagent|preview|scan|monitor|curl|wget|python|httpclient|java\//i.test(ua))return true;
+if(!n.languages||!n.languages.length)return true;
+return false}catch(e){return true}})();
+var human=false;["pointerdown","touchstart","scroll","keydown","mousemove"].forEach(function(t){window.addEventListener(t,function(){human=true},{passive:true,once:true})});
 function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
 function set(v){try{localStorage.setItem(KEY,v)}catch(e){}}
 function load(){
@@ -251,7 +258,7 @@ fbq('init',PIXEL);track('PageView');
 }
 function ck(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null}
 function fbc(){var c=ck('_fbc');if(c)return c;var id=new URLSearchParams(location.search).get('fbclid');return id?'fb.1.'+Date.now()+'.'+id:null}
-function track(ev,data){if(!loaded||!window.fbq)return;data=data||{};var id=ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
+function track(ev,data){if(BOT||!loaded||!window.fbq)return;data=data||{};var id=ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
 fbq('track',ev,data,{eventID:id});
 setTimeout(function(){try{fetch('/api/capi',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event_name:ev,event_id:id,event_source_url:location.href,custom_data:data,fbp:ck('_fbp'),fbc:fbc()})})}catch(e){}},ev==='PageView'?800:0)}
 var b=document.getElementById("cc-banner");
@@ -260,6 +267,7 @@ if(c==="yes")load();else if(c!=="no")b.style.display="block";
 document.getElementById("cc-yes").onclick=function(){set("yes");b.style.display="none";load()};
 document.getElementById("cc-no").onclick=function(){set("no");b.style.display="none"};
 document.addEventListener("click",function(e){
+if(!e.isTrusted||!human)return; // só clique real de pessoa conta como InitiateCheckout
 var a=e.target.closest&&e.target.closest('a[href*="direct-offers.com/r/"]');if(!a)return;
 var id=a.getAttribute("href").split("/r/")[1];
 track("InitiateCheckout",{value:VALUES[id]||0,currency:"EUR",content_name:"JellyGlow"});
@@ -272,6 +280,9 @@ i.on("play",function(){if(!vc){vc=true;track("ViewContent",{content_name:"JellyG
 </script>
 <!-- Origo Lab: métricas (ao vivo, VSL, rolagem, cliques, CTA) + Clarity -->
 <script defer src="https://painel.origoprod.com/t.js"></script>
+<!-- Vercel Web Analytics (sem cookies): país, origem, dispositivo e UTM das visitas -->
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 
 </html>
